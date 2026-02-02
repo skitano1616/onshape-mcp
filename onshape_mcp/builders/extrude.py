@@ -36,6 +36,8 @@ class ExtrudeBuilder:
         self.depth = depth
         self.operation_type = operation_type
         self.depth_variable: Optional[str] = None
+        self.opposite_direction: bool = False
+        self.symmetric: bool = False
 
     def set_depth(self, depth: float, variable_name: Optional[str] = None) -> "ExtrudeBuilder":
         """Set extrude depth.
@@ -61,6 +63,30 @@ class ExtrudeBuilder:
             Self for chaining
         """
         self.sketch_feature_id = sketch_feature_id
+        return self
+
+    def set_opposite_direction(self, opposite: bool = True) -> "ExtrudeBuilder":
+        """Set extrude to go in opposite direction.
+
+        Args:
+            opposite: If True, extrude in opposite direction
+
+        Returns:
+            Self for chaining
+        """
+        self.opposite_direction = opposite
+        return self
+
+    def set_symmetric(self, symmetric: bool = True) -> "ExtrudeBuilder":
+        """Set extrude to be symmetric (equal depth in both directions).
+
+        Args:
+            symmetric: If True, extrude symmetrically
+
+        Returns:
+            Self for chaining
+        """
+        self.symmetric = symmetric
         return self
 
     def build(self) -> Dict[str, Any]:
@@ -120,8 +146,15 @@ class ExtrudeBuilder:
                     },
                     {
                         "btType": "BTMParameterBoolean-144",
-                        "value": False,
+                        "value": self.opposite_direction,
                         "parameterId": "oppositeDirection",
+                        "parameterName": "",
+                        "libraryRelationType": "NONE",
+                    },
+                    {
+                        "btType": "BTMParameterBoolean-144",
+                        "value": self.symmetric,
+                        "parameterId": "symmetric",
                         "parameterName": "",
                         "libraryRelationType": "NONE",
                     },
