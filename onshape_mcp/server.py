@@ -682,6 +682,30 @@ async def list_tools() -> list[Tool]:
                 "required": ["documentId", "workspaceId", "elementId", "radius"],
             },
         ),
+        Tool(
+            name="create_sketch_polygon",
+            description="Create a regular polygon sketch (triangle, hexagon, etc.) on a standard plane",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "documentId": {"type": "string", "description": "Document ID"},
+                    "workspaceId": {"type": "string", "description": "Workspace ID"},
+                    "elementId": {"type": "string", "description": "Part Studio element ID"},
+                    "name": {"type": "string", "description": "Sketch name", "default": "Sketch"},
+                    "plane": {
+                        "type": "string",
+                        "enum": ["Front", "Top", "Right"],
+                        "description": "Sketch plane",
+                        "default": "Front",
+                    },
+                    "sides": {"type": "integer", "description": "Number of sides (e.g. 6 for hexagon)", "default": 6},
+                    "centerX": {"type": "number", "description": "Center X in inches", "default": 0},
+                    "centerY": {"type": "number", "description": "Center Y in inches", "default": 0},
+                    "radius": {"type": "number", "description": "Circumscribed radius (center to corner) in inches"},
+                },
+                "required": ["documentId", "workspaceId", "elementId", "radius"],
+            },
+        ),
         # === Feature Tools ===
         Tool(
             name="create_fillet",
@@ -2121,6 +2145,29 @@ async def call_tool(name: str, arguments: Any) -> list[TextContent]:
             return [TextContent(type="text", text=f"Created sketch with circle on {plane_name} plane. Feature ID: {feature_id}")]
         except Exception as e:
             return [TextContent(type="text", text=f"Error creating sketch circle: {str(e)}")]
+
+    elif name == "create_sketch_polygon":
+        try:
+            plane_name = arguments.get("plane", "Front")
+            plane = SketchPlane[plane_name.upper()]
+            plane_id = await partstudio_manager.get_plane_id(
+                arguments["documentId"], arguments["workspaceId"], arguments["elementId"], plane_name,
+            )
+            sketch = SketchBuilder(name=arguments.get("name", "Sketch"), plane=plane, plane_id=plane_id)
+            sketch.add_polygon(
+                center=(arguments.get("centerX", 0), arguments.get("centerY", 0)),
+                sides=arguments.get("sides", 6),
+                radius=arguments["radius"],
+            )
+            feature_data = sketch.build()
+            result = await partstudio_manager.add_feature(
+                arguments["documentId"], arguments["workspaceId"], arguments["elementId"], feature_data,
+            )
+            feature_id = result.get("feature", {}).get("featureId", "unknown")
+            sides = arguments.get("sides", 6)
+            return [TextContent(type="text", text=f"Created {sides}-sided polygon sketch on {plane_name} plane. Feature ID: {feature_id}")]
+        except Exception as e:
+            return [TextContent(type="text", text=f"Error creating sketch polygon: {str(e)}")]
 
     elif name == "create_sketch_line":
         try:
