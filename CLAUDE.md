@@ -6,6 +6,42 @@
 - Tests: `pytest` (all tests must pass). Coverage: `pytest --cov`.
 - Style: `ruff check` and `ruff format --check`.
 
+## Git Workflow (Fork-based)
+
+This repo is a fork of `upstream` (hedless/onshape-mcp). Follow this branch structure:
+
+| Branch | Purpose |
+|---|---|
+| `develop` | Mirror of `upstream/develop`. Never commit directly — sync only. |
+| `feature/*` | One feature per branch, based on `develop`. PR target: `upstream/develop`. |
+| `local_development` | Personal integration branch. Merge feature branches here for local use. |
+
+**Starting a new feature:**
+```bash
+git fetch upstream
+git checkout develop
+git pull upstream develop      # sync first
+git checkout -b feature/xxx    # cut from local develop
+```
+
+**Syncing develop with upstream:**
+```bash
+git checkout develop
+git pull upstream develop
+git push origin develop
+```
+
+**Before starting any work:** check `git log upstream/develop --oneline -10` and `git log upstream/feature/* --oneline` to avoid duplicating upstream work.
+
+**Updating local_development after new feature branches:**
+```bash
+git checkout local_development
+git merge upstream/develop     # pick up upstream changes
+git merge feature/xxx          # add new feature
+```
+
+**Modifying existing Onshape features:** always use `update_feature_param` or `update_sketch_circle` — never delete and recreate a feature just to change a value.
+
 ## Assembly Workflow (5-Step Methodology)
 
 When building assemblies, follow this order:
