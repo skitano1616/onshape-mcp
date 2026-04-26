@@ -49,6 +49,29 @@ class PartStudioManager:
         path = f"/api/v9/partstudios/d/{document_id}/w/{workspace_id}/e/{element_id}/features"
         return await self.client.post(path, data=feature_data)
 
+    async def get_feature_by_id(
+        self, document_id: str, workspace_id: str, element_id: str, feature_id: str
+    ) -> Dict[str, Any]:
+        """Get a specific feature by its ID.
+
+        Args:
+            document_id: Document ID
+            workspace_id: Workspace ID
+            element_id: Part Studio element ID
+            feature_id: Feature ID to fetch
+
+        Returns:
+            Feature definition dict
+
+        Raises:
+            ValueError: If feature is not found
+        """
+        features = await self.get_features(document_id, workspace_id, element_id)
+        for feature in features.get("features", []):
+            if feature.get("featureId") == feature_id:
+                return feature
+        raise ValueError(f"Feature not found: {feature_id}")
+
     async def update_feature(
         self,
         document_id: str,

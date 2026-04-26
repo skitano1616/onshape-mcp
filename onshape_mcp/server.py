@@ -682,6 +682,46 @@ async def list_tools() -> list[Tool]:
                 "required": ["documentId", "workspaceId", "elementId", "radius"],
             },
         ),
+        # === Feature Update Tools ===
+        Tool(
+            name="update_feature_param",
+            description="Update a quantity parameter on an existing feature without deleting it (e.g., extrude depth, fillet radius, chamfer distance)",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "documentId": {"type": "string", "description": "Document ID"},
+                    "workspaceId": {"type": "string", "description": "Workspace ID"},
+                    "elementId": {"type": "string", "description": "Part Studio element ID"},
+                    "featureId": {"type": "string", "description": "Feature ID to update"},
+                    "parameterId": {
+                        "type": "string",
+                        "description": "Parameter ID to update (e.g., 'depth' for extrude, 'radius' for fillet, 'distance' for chamfer)",
+                    },
+                    "value": {"type": "number", "description": "New value in inches"},
+                },
+                "required": ["documentId", "workspaceId", "elementId", "featureId", "parameterId", "value"],
+            },
+        ),
+        Tool(
+            name="update_sketch_circle",
+            description="Update the radius of a circle in an existing sketch without deleting and recreating it",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "documentId": {"type": "string", "description": "Document ID"},
+                    "workspaceId": {"type": "string", "description": "Workspace ID"},
+                    "elementId": {"type": "string", "description": "Part Studio element ID"},
+                    "featureId": {"type": "string", "description": "Sketch feature ID"},
+                    "radius": {"type": "number", "description": "New radius in inches"},
+                    "entityBaseId": {
+                        "type": "string",
+                        "description": "Base entity ID of the circle to update (e.g., 'circle.1'). If omitted, updates all circles in the sketch.",
+                        "default": None,
+                    },
+                },
+                "required": ["documentId", "workspaceId", "elementId", "featureId", "radius"],
+            },
+        ),
         # === Feature Tools ===
         Tool(
             name="create_fillet",
@@ -1472,6 +1512,57 @@ async def call_tool(name: str, arguments: Any) -> list[TextContent]:
             return [TextContent(type="text", text=f"Error deleting feature: API returned {e.response.status_code}")]
         except Exception as e:
             return [TextContent(type="text", text=f"Error deleting feature: {str(e)}")]
+
+    elif name == "update_feature_param":
+        try:
+            feature = await partstudio_manager.get_feature_by_id(
+                arguments["documentId"], arguments["workspaceId"], arguments["elementId"], arguments["featureId"],
+            )
+            param_id = arguments["parameterId"]
+            value = arguments["value"]
+            updated = False
+            for param in feature.get("parameters", []):
+                if param.get("parameterId") == param_id and param.get("btType") == "BTMParameterQuantity-147":
+                    param["expression"] = f"{value} in"
+                    updated = True
+                    break
+            if not updated:
+                return [TextContent(type="text", text=f"Parameter '{param_id}' not found on feature {arguments['featureId']}")]
+            await partstudio_manager.update_feature(
+                arguments["documentId"], arguments["workspaceId"], arguments["elementId"],
+                arguments["featureId"], {"feature": feature},
+            )
+            return [TextContent(type="text", text=f"Updated '{param_id}' to {value} in on feature {arguments['featureId']}")]
+        except httpx.HTTPStatusError as e:
+            return [TextContent(type="text", text=f"Error updating feature: API returned {e.response.status_code}")]
+        except Exception as e:
+            return [TextContent(type="text", text=f"Error updating feature: {str(e)}")]
+
+    elif name == "update_sketch_circle":
+        try:
+            feature = await partstudio_manager.get_feature_by_id(
+                arguments["documentId"], arguments["workspaceId"], arguments["elementId"], arguments["featureId"],
+            )
+            radius_m = arguments["radius"] * 0.0254
+            entity_base_id = arguments.get("entityBaseId")
+            updated = 0
+            for entity in feature.get("entities", []):
+                geom = entity.get("geometry", {})
+                if geom.get("btType") == "BTCurveGeometryCircle-115":
+                    if entity_base_id is None or entity.get("entityId", "").startswith(entity_base_id):
+                        geom["radius"] = radius_m
+                        updated += 1
+            if updated == 0:
+                return [TextContent(type="text", text="No matching circle entities found in sketch")]
+            await partstudio_manager.update_feature(
+                arguments["documentId"], arguments["workspaceId"], arguments["elementId"],
+                arguments["featureId"], {"feature": feature},
+            )
+            return [TextContent(type="text", text=f"Updated {updated} circle arc(s) to radius {arguments['radius']} in ({radius_m:.6f} m)")]
+        except httpx.HTTPStatusError as e:
+            return [TextContent(type="text", text=f"Error updating sketch circle: API returned {e.response.status_code}")]
+        except Exception as e:
+            return [TextContent(type="text", text=f"Error updating sketch circle: {str(e)}")]
 
     elif name == "list_documents":
         try:
