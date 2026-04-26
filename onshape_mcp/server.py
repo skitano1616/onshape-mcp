@@ -719,7 +719,7 @@ async def list_tools() -> list[Tool]:
                     "featureId": {"type": "string", "description": "Feature ID to update"},
                     "parameterId": {
                         "type": "string",
-                        "description": "Parameter ID to update (e.g., 'depth' for extrude, 'radius' for fillet, 'distance' for chamfer)",
+                        "description": "Parameter ID to update (e.g., 'depth' for extrude, 'radius' for fillet, 'width' for chamfer)",
                     },
                     "value": {"type": "number", "description": "New value in inches"},
                 },
